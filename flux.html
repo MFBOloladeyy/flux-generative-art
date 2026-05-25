@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FLUX — Generative Art</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;1,300&family=Bebas+Neue&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #04040a;
+      --ui: rgba(255,255,255,0.06);
+      --border: rgba(255,255,255,0.08);
+      --text: rgba(255,255,255,0.85);
+      --muted: rgba(255,255,255,0.3);
+      --accent: #00ffe1;
+    }
+    html, body { width:100%; height:100%; background:var(--bg); overflow:hidden; font-family:'DM Mono',monospace; color:var(--text); cursor:none; }
+    canvas { position:fixed; inset:0; display:block; }
+    #cursor { position:fixed; width:12px; height:12px; border-radius:50%; background:var(--accent); pointer-events:none; transform:translate(-50%,-50%); z-index:1000; mix-blend-mode:screen; transition:width 0.2s,height 0.2s; }
+    #cursor.big { width:40px; height:40px; opacity:0.4; }
+    #ui { position:fixed; inset:0; pointer-events:none; z-index:100; }
+    .title-block { position:absolute; top:28px; left:32px; }
+    h1 { font-family:'Bebas Neue',sans-serif; font-size:clamp(2.2rem,5vw,3.8rem); letter-spacing:0.12em; color:#fff; line-height:1; mix-blend-mode:difference; }
+    .subtitle { font-size:0.65rem; letter-spacing:0.18em; color:var(--muted); margin-top:4px; text-transform:uppercase; }
+    .controls { position:absolute; bottom:28px; left:32px; display:flex; flex-direction:column; gap:8px; pointer-events:all; }
+    .control-row { display:flex; align-items:center; gap:10px; }
+    .ctrl-label { font-size:0.6rem; letter-spacing:0.14em; text-transform:uppercase; color:var(--muted); width:64px; }
+    .mode-btns { display:flex; gap:4px; }
+    .mbtn { font-family:'DM Mono',monospace; font-size:0.6rem; letter-spacing:0.1em; text-transform:uppercase; padding:5px 10px; background:var(--ui); border:1px solid var(--border); color:var(--muted); cursor:pointer; transition:all 0.15s; }
+    .mbtn:hover,.mbtn.active { background:var(--accent); border-color:var(--accent); color:#000; }
+    input[type=range] { -webkit-appearance:none; width:100px; height:2px; background:var(--border); outline:none; cursor:pointer; }
+    input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:10px; height:10px; border-radius:50%; background:var(--accent); }
+    .stats { position:absolute; top:28px; right:28px; text-align:right; font-size:0.6rem; letter-spacing:0.1em; color:var(--muted); line-height:2; text-transform:uppercase; }
+    .stat-val { color:var(--accent); }
+    .save-btn { position:absolute; bottom:28px; right:28px; font-family:'DM Mono',monospace; font-size:0.65rem; letter-spacing:0.14em; text-transform:uppercase; padding:10px 20px; background:transparent; border:1px solid var(--border); color:var(--muted); cursor:pointer; pointer-events:all; transition:all 0.2s; }
+    .save-btn:hover { border-color:var(--accent); color:var(--accent); background:rgba(0,255,225,0.05); }
+    .hint { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); text-align:center; font-size:0.7rem; letter-spacing:0.2em; text-transform:uppercase; color:var(--muted); pointer-events:none; transition:opacity 1s; }
+    .hint.hidden { opacity:0; }
+    .kbd { display:inline-block; border:1px solid var(--border); padding:1px 5px; border-radius:2px; font-size:0.55rem; margin-left:4px; color:var(--muted); }
+    @media(max-width:600px){ .title-block{top:16px;left:16px;} .controls{bottom:16px;left:16px;} .save-btn{bottom:16px;right:16px;} .stats{top:16px;right:16px;} }
+  </style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="cursor"></div>
+<div id="ui">
+  <div class="title-block">
+    <h1>FLUX</h1>
+    <div class="subtitle">Generative Art Engine</div>
+  </div>
+  <div class="stats">
+    <div>Particles <span class="stat-val" id="s-count">0</span></div>
+    <div>FPS <span class="stat-val" id="s-fps">—</span></div>
+    <div>Mode <span class="stat-val" id="s-mode">WEB</span></div>
+  </div>
+  <div class="controls">
+    <div class="control-row">
+      <span class="ctrl-label">Mode</span>
+      <div class="mode-btns">
+        <button class="mbtn active" data-mode="web">Web</button>
+        <button class="mbtn" data-mode="flow">Flow</button>
+        <button class="mbtn" data-mode="explode">Burst</button>
+        <button class="mbtn" data-mode="orbit">Orbit</button>
+      </div>
+    </div>
+    <div class="control-row">
+      <span class="ctrl-label">Speed</span>
+      <input type="range" id="sl-speed" min="0.2" max="3" step="0.1" value="1" />
+    </div>
+    <div class="control-row">
+      <span class="ctrl-label">Size</span>
+      <input type="range" id="sl-size" min="0.5" max="4" step="0.1" value="1.5" />
+    </div>
+    <div class="control-row">
+      <span class="ctrl-label">Fade</span>
+      <input type="range" id="sl-fade" min="0.01" max="0.12" step="0.005" value="0.03" />
+    </div>
+  </div>
+  <button class="save-btn" id="btn-save">⬇ Save PNG</button>
+  <div class="hint" id="hint">Move your mouse to begin</div>
+</div>
+<script>
+  const canvas=document.getElementById('c'),ctx=canvas.getContext('2d'),cursorEl=document.getElementById('cursor'),hint=document.getElementById('hint');
+  let W,H;
+  function resize(){W=canvas.width=window.innerWidth;H=canvas.height=window.innerHeight;}
+  resize();window.addEventListener('resize',resize);
+  let mouse={x:0,y:0,px:0,py:0,down:false},mode='web',speed=1,particleSize=1.5,fadeAmt=0.03;
+  let particles=[],frameCount=0,fps=0,lastFpsTime=performance.now(),hintHidden=false;
+  const palettes={web:['#00ffe1','#00b4ff','#7b61ff','#ff61d8'],flow:['#ffdd57','#ff6b35','#f72585','#ff9500'],explode:['#ffffff','#ccffee','#00ffe1','#aaffdd'],orbit:['#b8ff3c','#39ff14','#00ffe1','#ffff00']};
+  function randColor(){const p=palettes[mode];return p[Math.floor(Math.random()*p.length)];}
+
+  class Particle{
+    constructor(x,y){
+      this.x=x;this.y=y;this.px=x;this.py=y;
+      this.color=randColor();this.life=1;
+      this.decay=0.008+Math.random()*0.015;
+      this.size=(0.5+Math.random()*2)*particleSize;
+      if(mode==='web'){const a=Math.random()*Math.PI*2,s=(0.3+Math.random()*1.8)*speed;this.vx=Math.cos(a)*s;this.vy=Math.sin(a)*s;this.ax=0;this.ay=0;}
+      else if(mode==='flow'){this.vx=(Math.random()-0.5)*4*speed;this.vy=(-1-Math.random()*3)*speed;this.ax=0;this.ay=0.05*speed;}
+      else if(mode==='explode'){const a=Math.random()*Math.PI*2,s=(2+Math.random()*5)*speed;this.vx=Math.cos(a)*s;this.vy=Math.sin(a)*s;this.ax=-this.vx*0.04;this.ay=-this.vy*0.04;this.decay=0.02+Math.random()*0.02;}
+      else if(mode==='orbit'){const a=Math.random()*Math.PI*2,r=1+Math.random()*2;this.vx=Math.cos(a)*r*speed;this.vy=Math.sin(a)*r*speed;this.ox=mouse.x;this.oy=mouse.y;this.ax=0;this.ay=0;}
+    }
+    update(){
+      this.px=this.x;this.py=this.y;
+      if(mode==='orbit'){const dx=this.ox-this.x,dy=this.oy-this.y,d=Math.sqrt(dx*dx+dy*dy)||1;this.ax=(dx/d)*0.15*speed;this.ay=(dy/d)*0.15*speed;}
+      if(mode==='web'){this.ax=(mouse.x-this.x)*0.0003*speed;this.ay=(mouse.y-this.y)*0.0003*speed;}
+      this.vx+=this.ax;this.vy+=this.ay;this.vx*=0.985;this.vy*=0.985;
+      this.x+=this.vx;this.y+=this.vy;this.life-=this.decay;
+    }
+    draw(){
+      ctx.globalAlpha=Math.max(0,this.life);ctx.strokeStyle=this.color;ctx.lineWidth=this.size*this.life;
+      ctx.beginPath();ctx.moveTo(this.px,this.py);ctx.lineTo(this.x,this.y);ctx.stroke();
+      ctx.globalAlpha=Math.max(0,this.life*0.6);ctx.fillStyle=this.color;
+      ctx.beginPath();ctx.arc(this.x,this.y,this.size*this.life*0.8,0,Math.PI*2);ctx.fill();
+    }
+    dead(){return this.life<=0;}
+  }
+
+  function spawn(x,y,n=6){for(let i=0;i<n;i++)particles.push(new Particle(x,y));}
+
+  function loop(ts){
+    requestAnimationFrame(loop);
+    frameCount++;
+    if(ts-lastFpsTime>=500){fps=Math.round(frameCount/((ts-lastFpsTime)/1000));frameCount=0;lastFpsTime=ts;document.getElementById('s-fps').textContent=fps;document.getElementById('s-count').textContent=particles.length;}
+    ctx.globalAlpha=fadeAmt;ctx.fillStyle='#04040a';ctx.fillRect(0,0,W,H);ctx.globalAlpha=1;
+    const dx=mouse.x-mouse.px,dy=mouse.y-mouse.py,dist=Math.sqrt(dx*dx+dy*dy);
+    if(dist>2){spawn(mouse.x,mouse.y,mode==='explode'?3:mode==='orbit'?8:5);if(!hintHidden){hint.classList.add('hidden');hintHidden=true;}}
+    if(mouse.down)spawn(mouse.x,mouse.y,mode==='explode'?20:10);
+    particles=particles.filter(p=>!p.dead());
+    for(const p of particles){p.update();p.draw();}
+    if(mode==='web'&&particles.length<300){
+      ctx.globalAlpha=0.04;
+      for(let i=0;i<particles.length;i++){for(let j=i+1;j<particles.length;j++){const ddx=particles[i].x-particles[j].x,ddy=particles[i].y-particles[j].y,d2=ddx*ddx+ddy*ddy;if(d2<6400){ctx.strokeStyle=particles[i].color;ctx.lineWidth=0.5;ctx.beginPath();ctx.moveTo(particles[i].x,particles[i].y);ctx.lineTo(particles[j].x,particles[j].y);ctx.stroke();}}}
+    }
+    ctx.globalAlpha=1;mouse.px=mouse.x;mouse.py=mouse.y;
+    if(particles.length>1800)particles.splice(0,particles.length-1800);
+  }
+  requestAnimationFrame(loop);
+
+  window.addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;cursorEl.style.left=e.clientX+'px';cursorEl.style.top=e.clientY+'px';});
+  window.addEventListener('mousedown',e=>{mouse.down=true;cursorEl.classList.add('big');spawn(e.clientX,e.clientY,30);});
+  window.addEventListener('mouseup',()=>{mouse.down=false;cursorEl.classList.remove('big');});
+  window.addEventListener('touchmove',e=>{e.preventDefault();const t=e.touches[0];mouse.x=t.clientX;mouse.y=t.clientY;},{passive:false});
+  window.addEventListener('touchstart',e=>{const t=e.touches[0];mouse.x=t.clientX;mouse.y=t.clientY;spawn(t.clientX,t.clientY,30);});
+
+  document.querySelectorAll('.mbtn').forEach(btn=>{
+    btn.addEventListener('click',()=>{document.querySelectorAll('.mbtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');mode=btn.dataset.mode;document.getElementById('s-mode').textContent=mode.toUpperCase();particles=[];});
+  });
+  document.getElementById('sl-speed').addEventListener('input',e=>speed=+e.target.value);
+  document.getElementById('sl-size').addEventListener('input',e=>particleSize=+e.target.value);
+  document.getElementById('sl-fade').addEventListener('input',e=>fadeAmt=+e.target.value);
+  document.getElementById('btn-save').addEventListener('click',()=>{const l=document.createElement('a');l.download=`flux-${Date.now()}.png`;l.href=canvas.toDataURL('image/png');l.click();});
+  window.addEventListener('keydown',e=>{
+    const keys=['1','2','3','4'];const i=keys.indexOf(e.key);
+    if(i!==-1)document.querySelectorAll('.mbtn')[i].click();
+    if(e.key==='s'||e.key==='S')document.getElementById('btn-save').click();
+    if(e.key==='c'||e.key==='C')particles=[];
+  });
+</script>
+</body>
+</html>
