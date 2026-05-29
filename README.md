@@ -29,11 +29,10 @@ Clear canvas
 S
 Save PNG
 Run Locally
-No setup needed — just open the file:
 Bash
 Built With
 HTML5 Canvas API
 Vanilla JavaScript (ES6+)
 CSS custom properties + mix-blend-mode
 Google Fonts — Bebas Neue + DM Mono
-Made by @mfbololadeyy
+Made by @bigvishh
